@@ -28,7 +28,7 @@ class ConductoresRepository:
 
     def create(self, nombre: str, licencia: str) -> Conductores:
         # TODO: crear el conductor (calificación 0, disponible), add + commit + refresh y devolverlo
-            conductor = Conductores(nombre=nombre, licencia=licencia, calificacion=0, disponibilidad=True)
+            conductor = Conductores(nombre=nombre, licencia=licencia, calificacion_promedio=0, disponibilidad=True)
             self.db.add(conductor)
             self.db.commit()
             self.db.refresh(conductor)

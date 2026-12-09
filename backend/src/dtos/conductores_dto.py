@@ -7,7 +7,7 @@ class CreateConductoresDTO(BaseModel):
     licencia: str
     
     # TODO: los datos que el router le pasa al service para crear un conductor
-    pass
+    
 
 
 class ConductoresResponseDTO(BaseModel):

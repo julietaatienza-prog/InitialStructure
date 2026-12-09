@@ -9,4 +9,4 @@ class CreateConductoresSchema(BaseModel):
     #   - licencia: texto, entre 6 y 20 caracteres
     licencia: str = Field (min_length=6, max_length=20)
     #   Mirá schemas/pasajero_schema.py
-    pass
+    

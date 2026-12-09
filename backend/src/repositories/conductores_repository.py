@@ -24,8 +24,14 @@ class ConductoresRepository:
     # ----------------------------------------------------------------- PRÁCTICA 1
     def get_by_licencia(self, licencia: str) -> Conductores | None:
         # TODO: devolver el conductor con esa licencia, o None
-        ...
+        return self.db.query(Conductores).filter(Conductores.licencia == licencia).first() 
 
     def create(self, nombre: str, licencia: str) -> Conductores:
         # TODO: crear el conductor (calificación 0, disponible), add + commit + refresh y devolverlo
-        ...
+            conductor = Conductores(nombre=nombre, licencia=licencia, calificacion=0, disponibilidad=True)
+            self.db.add(conductor)
+            self.db.commit()
+            self.db.refresh(conductor)
+            return conductor
+
+     

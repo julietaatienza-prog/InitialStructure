@@ -16,8 +16,11 @@ class ViajeRepository:
             query = query.filter(Viaje.estado == estado)
         return query.order_by(Viaje.id.desc()).all()
 
-    def get_by_id(self, viaje_id: int) -> Viaje | None:
-        return self.db.query(Viaje).filter(Viaje.id == viaje_id).first()
+    def get_by_id(self, viaje_id: int, *, bloquear: bool = False) -> Viaje | None:
+        query = self.db.query(Viaje).filter(Viaje.id == viaje_id)
+        if bloquear:
+            query = query.with_for_update()
+        return query.first()
 
     def save(self, viaje: Viaje) -> Viaje:
         """Guarda TODOS los cambios pendientes de la sesión (el viaje y lo que se haya modificado junto con él)."""
@@ -26,19 +29,31 @@ class ViajeRepository:
         self.db.refresh(viaje)
         return viaje
 
-    # ----------------------------------------------------------------- PRÁCTICA 2
     def get_activo_de_pasajero(self, pasajero_id: int) -> Viaje | None:
-        # TODO: devolver un viaje del pasajero en estado pendiente, asignado o en curso (o None).
-        #   Pista: Viaje.estado.in_([...])
-        ...
+        return (
+            self.db.query(Viaje)
+            .filter(
+                Viaje.pasajero_id == pasajero_id,
+                Viaje.estado.in_((ESTADO_PENDIENTE, ESTADO_ASIGNADO, ESTADO_EN_CURSO)),
+            )
+            .first()
+        )
 
-    def create(self, pasajero_id: int, metodo_pago_id: int, categoria: str, origen: str,
-               destino: str, distancia_km: Decimal, tarifa_final: Decimal) -> Viaje:
-        # TODO: crear el Viaje en estado ESTADO_PENDIENTE, add + commit + refresh y devolverlo
-        ...
+    def create(
+        self, pasajero_id: int, metodo_pago_id: int, categoria: str, origen: str,
+        destino: str, distancia_km: Decimal, tarifa_final: Decimal,
+    ) -> Viaje:
+        viaje = Viaje(
+            pasajero_id=pasajero_id,
+            metodo_pago_id=metodo_pago_id,
+            categoria=categoria,
+            origen=origen,
+            destino=destino,
+            distancia_km=distancia_km,
+            tarifa_final=tarifa_final,
+            estado=ESTADO_PENDIENTE,
+        )
+        return self.save(viaje)
 
-    # ----------------------------------------------------------------- PRÁCTICA 3
     def agregar_cargo(self, viaje_id: int, monto: Decimal, motivo: str) -> None:
-        """Agrega el cargo a la sesión SIN hacer commit: se guarda con el próximo save()."""
-        # TODO: crear el Cargo y agregarlo a la sesión (sin commit)
-        ...
+        self.db.add(Cargo(viaje_id=viaje_id, monto=monto, motivo=motivo))

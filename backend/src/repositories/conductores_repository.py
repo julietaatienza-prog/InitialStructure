@@ -1,3 +1,5 @@
+from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from src.db.models.conductores_model import Conductores
@@ -21,17 +23,19 @@ class ConductoresRepository:
             .all()
         )
 
-    # ----------------------------------------------------------------- PRÁCTICA 1
     def get_by_licencia(self, licencia: str) -> Conductores | None:
-        # TODO: devolver el conductor con esa licencia, o None
-        return self.db.query(Conductores).filter(Conductores.licencia == licencia).first() 
+        licencia_normalizada = func.upper(
+            func.regexp_replace(Conductores.licencia, "[[:space:]-]", "", "g")
+        )
+        return self.db.query(Conductores).filter(licencia_normalizada == licencia).first()
 
     def create(self, nombre: str, licencia: str) -> Conductores:
-        # TODO: crear el conductor (calificación 0, disponible), add + commit + refresh y devolverlo
-            conductor = Conductores(nombre=nombre, licencia=licencia, calificacion_promedio = 0, disponible = True)
-            self.db.add(conductor)
+        conductor = Conductores(nombre=nombre, licencia=licencia, calificacion_promedio=0, disponible=True)
+        self.db.add(conductor)
+        try:
             self.db.commit()
-            self.db.refresh(conductor)
-            return conductor
-
-     
+        except IntegrityError:
+            self.db.rollback()
+            raise
+        self.db.refresh(conductor)
+        return conductor

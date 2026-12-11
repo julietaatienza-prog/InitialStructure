@@ -38,29 +38,53 @@ class ViajeService:
     def get(self, viaje_id: int) -> ViajeResponseDTO:
         return to_viaje_response(self._buscar(viaje_id))
 
-    def _buscar(self, viaje_id: int):
-        viaje = self.repo.get_by_id(viaje_id)
+    def _buscar(self, viaje_id: int, *, bloquear: bool = False):
+        viaje = self.repo.get_by_id(viaje_id, bloquear=bloquear)
         if viaje is None:
             raise NotFoundError(f"No existe el viaje {viaje_id}")
         return viaje
 
-    # ----------------------------------------------------------------- PRÁCTICA 2 (HU5)
     def create(self, dto: CreateViajeDTO) -> ViajeResponseDTO:
-        # TODO:
-        #   1. El pasajero tiene que existir                                  -> NotFoundError (404)
-        #   2. El método de pago tiene que existir                            -> NotFoundError (404)
-        #      y ser de ese pasajero                                          -> BadRequestError (400)
-        #   3. Origen y destino distintos (sin importar mayúsculas/espacios)  -> BadRequestError (400)
-        #   4. El pasajero no puede tener otro viaje pendiente/asignado/en curso -> ConflictError (409)
-        #   5. Buscar la tarifa de la categoría y calcular el precio:
-        #        precio_base + precio_por_km * km   (los km que pasan de KM_TARIFA_COMPLETA, a mitad de precio)
-        #   6. Crear el viaje (estado pendiente) con el repository y devolver el DTO.
-        #   Ojo: los precios son Decimal. Para pasar distancia_km a Decimal: Decimal(str(dto.distancia_km))
-        raise NotImplementedError()
+        if self.pasajero_repo.get_by_id(dto.pasajero_id, bloquear=True) is None:
+            raise NotFoundError(f"No existe el pasajero {dto.pasajero_id}")
+
+        metodo_pago = self.pasajero_repo.get_metodo_pago(dto.metodo_pago_id)
+        if metodo_pago is None:
+            raise NotFoundError(f"No existe el método de pago {dto.metodo_pago_id}")
+        if metodo_pago.pasajero_id != dto.pasajero_id:
+            raise BadRequestError("El método de pago no pertenece al pasajero")
+
+        origen_normalizado = "".join(dto.origen.split()).casefold()
+        destino_normalizado = "".join(dto.destino.split()).casefold()
+        if origen_normalizado == destino_normalizado:
+            raise BadRequestError("El origen y el destino deben ser distintos")
+
+        if self.repo.get_activo_de_pasajero(dto.pasajero_id) is not None:
+            raise ConflictError("El pasajero ya tiene un viaje activo")
+
+        tarifa = self.tarifa_repo.get_by_categoria(dto.categoria)
+        if tarifa is None:
+            raise NotFoundError(f"No existe una tarifa para la categoría {dto.categoria}")
+
+        distancia = Decimal(str(dto.distancia_km))
+        km_completos = min(distancia, KM_TARIFA_COMPLETA)
+        km_con_descuento = distancia - km_completos
+        precio = tarifa.precio_base + tarifa.precio_por_km * (km_completos + km_con_descuento / 2)
+
+        viaje = self.repo.create(
+            pasajero_id=dto.pasajero_id,
+            metodo_pago_id=dto.metodo_pago_id,
+            categoria=dto.categoria,
+            origen=dto.origen,
+            destino=dto.destino,
+            distancia_km=distancia,
+            tarifa_final=precio,
+        )
+        return to_viaje_response(viaje)
 
     # ----------------------------------------------------------------- HU6 (ejemplo resuelto)
     def asignar(self, viaje_id: int) -> ViajeResponseDTO:
-        viaje = self._buscar(viaje_id)
+        viaje = self._buscar(viaje_id, bloquear=True)
         if viaje.estado != ESTADO_PENDIENTE:
             raise ConflictError("Solo se asignan viajes pendientes")
 
@@ -78,7 +102,7 @@ class ViajeService:
 
     # ----------------------------------------------------------------- HU7 (ejemplo resuelto)
     def iniciar(self, viaje_id: int) -> ViajeResponseDTO:
-        viaje = self._buscar(viaje_id)
+        viaje = self._buscar(viaje_id, bloquear=True)
         if viaje.estado != ESTADO_ASIGNADO:
             raise ConflictError("Solo se inicia un viaje asignado")
         viaje.estado = ESTADO_EN_CURSO
@@ -86,7 +110,7 @@ class ViajeService:
         return to_viaje_response(self.repo.save(viaje))
 
     def finalizar(self, viaje_id: int) -> ViajeResponseDTO:
-        viaje = self._buscar(viaje_id)
+        viaje = self._buscar(viaje_id, bloquear=True)
         if viaje.estado != ESTADO_EN_CURSO:
             raise ConflictError("Solo se finaliza un viaje en curso")
         viaje.estado = ESTADO_FINALIZADO
@@ -95,12 +119,15 @@ class ViajeService:
             viaje.conductor.disponible = True
         return to_viaje_response(self.repo.save(viaje))
 
-    # ----------------------------------------------------------------- PRÁCTICA 3 (HU12)
     def cancelar(self, viaje_id: int) -> ViajeResponseDTO:
-        # TODO:
-        #   1. Buscar el viaje (self._buscar ya tira 404 si no existe).
-        #   2. Solo se cancela si está pendiente o asignado                -> ConflictError (409)
-        #   3. Si estaba asignado: agregar un cargo de PENALIDAD_CANCELACION con motivo
-        #      "Penalidad por cancelación tardía" y dejar al conductor disponible.
-        #   4. Pasar el viaje a cancelado y guardar TODO junto con self.repo.save(viaje).
-        raise NotImplementedError()
+        viaje = self._buscar(viaje_id, bloquear=True)
+        if viaje.estado not in (ESTADO_PENDIENTE, ESTADO_ASIGNADO):
+            raise ConflictError("Solo se cancelan viajes pendientes o asignados")
+
+        if viaje.estado == ESTADO_ASIGNADO:
+            self.repo.agregar_cargo(viaje.id, PENALIDAD_CANCELACION, "Penalidad por cancelación tardía")
+            if viaje.conductor is not None:
+                viaje.conductor.disponible = True
+
+        viaje.estado = ESTADO_CANCELADO
+        return to_viaje_response(self.repo.save(viaje))

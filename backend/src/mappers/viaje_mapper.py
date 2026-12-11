@@ -1,5 +1,5 @@
 from src.db.models.viaje_model import Viaje
-from src.dtos.viaje_dto import CargoResponseDTO, ViajeResponseDTO  # noqa: F401
+from src.dtos.viaje_dto import CargoResponseDTO, ViajeResponseDTO
 
 
 def to_viaje_response(viaje: Viaje) -> ViajeResponseDTO:
@@ -20,5 +20,8 @@ def to_viaje_response(viaje: Viaje) -> ViajeResponseDTO:
         fecha_fin=viaje.fecha_fin,
         estado=viaje.estado,
         tarifa_final=viaje.tarifa_final,
-        # PRÁCTICA 3 — TODO: cargos (viaje.cargos tiene los Cargo del viaje; pasalos a CargoResponseDTO)
+        cargos=[
+            CargoResponseDTO(id=cargo.id, monto=cargo.monto, motivo=cargo.motivo)
+            for cargo in viaje.cargos
+        ],
     )

@@ -11,8 +11,11 @@ class PasajeroRepository:
     def list_all(self) -> list[Pasajero]:
         return self.db.query(Pasajero).order_by(Pasajero.id).all()
 
-    def get_by_id(self, pasajero_id: int) -> Pasajero | None:
-        return self.db.query(Pasajero).filter(Pasajero.id == pasajero_id).first()
+    def get_by_id(self, pasajero_id: int, *, bloquear: bool = False) -> Pasajero | None:
+        query = self.db.query(Pasajero).filter(Pasajero.id == pasajero_id)
+        if bloquear:
+            query = query.with_for_update()
+        return query.first()
 
     def get_by_email(self, email: str) -> Pasajero | None:
         return self.db.query(Pasajero).filter(Pasajero.email == email).first()

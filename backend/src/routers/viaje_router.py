@@ -22,8 +22,8 @@ def get_viaje(viaje_id: int, db: Session = Depends(get_db)):
 
 @router.post("/", response_model=ViajeResponseDTO, status_code=status.HTTP_201_CREATED)
 def solicitar_viaje(payload: CreateViajeSchema, db: Session = Depends(get_db)):
-    # PRÁCTICA 2 — TODO: pasar el schema a CreateViajeDTO y llamar a ViajeService.create
-    raise NotImplementedError()
+    dto = CreateViajeDTO(**payload.model_dump())
+    return ViajeService(db).create(dto)
 
 
 @router.post("/{viaje_id}/asignar", response_model=ViajeResponseDTO)
@@ -43,5 +43,4 @@ def finalizar_viaje(viaje_id: int, db: Session = Depends(get_db)):
 
 @router.post("/{viaje_id}/cancelar", response_model=ViajeResponseDTO)
 def cancelar_viaje(viaje_id: int, db: Session = Depends(get_db)):
-    # PRÁCTICA 3 — TODO: llamar a ViajeService.cancelar (mirá /asignar, /iniciar y /finalizar)
-    raise NotImplementedError()
+    return ViajeService(db).cancelar(viaje_id)

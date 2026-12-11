@@ -1,13 +1,9 @@
 from pydantic import BaseModel
 
 
-# ----------------------------------------------------------------- PRÁCTICA 1
 class CreateConductoresDTO(BaseModel):
     nombre: str
     licencia: str
-    
-    # TODO: los datos que el router le pasa al service para crear un conductor
-    
 
 
 class ConductoresResponseDTO(BaseModel):
